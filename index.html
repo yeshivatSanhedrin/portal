@@ -17,22 +17,134 @@
     #cachedLoginFrame { top: 0; height: 100%; z-index: 10; display: none; }
     #liveGoogleFrame { z-index: 5; }
     #liveGoogleFrame.is-front { z-index: 20; }
+    #installBanner {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      background: #2c3e50;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    #installBtn {
+      background: #27ae60;
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    @keyframes miniInstallSpin { to { transform: rotate(360deg); } }
+    .mini-install-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,0.4); border-top-color:#fff; border-radius:50%; animation:miniInstallSpin 0.8s linear infinite; vertical-align:middle; }
   </style>
 </head>
 <body>
   <iframe id="cachedLoginFrame" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
   <iframe id="liveGoogleFrame" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
 
+  <div id="installBanner">
+    <span>📲 התקן כאפליקציה במכשיר</span>
+    <button id="installBtn">התקן עכשיו</button>
+    <button onclick="dismissInstallBannerByUser()" style="background:none;border:none;color:#bdc3c7;cursor:pointer;font-size:16px;">✕</button>
+  </div>
+
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
     const APP_URL = ['https://script.', 'google.com', '/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec'].join('');
-    const CACHE_KEY = 'portal_gas_login_snapshot_v1';
+    const CACHE_KEY = 'portal_gas_login_snapshot_v2';
     const cachedFrame = document.getElementById('cachedLoginFrame');
     const liveFrame = document.getElementById('liveGoogleFrame');
 
     let livePort = null;
     let queuedAction = null;
+    let deferredPrompt = null;
+    let userStartedTyping = false;
+    let pendingAutoInstallClick = false;
+
+    const isMobile = ('ontouchstart' in window) || window.innerWidth <= 768;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    function isInstallBannerMuted() {
+      try { return Number(localStorage.getItem('portal_install_dismiss_count') || 0) >= 5; } catch (e) { return false; }
+    }
+    function hideInstallBannerImmediately() {
+      userStartedTyping = true;
+      const b = document.getElementById('installBanner');
+      if (b) b.style.display = 'none';
+    }
+    function dismissInstallBannerByUser() {
+      try {
+        const cur = Number(localStorage.getItem('portal_install_dismiss_count') || 0);
+        localStorage.setItem('portal_install_dismiss_count', String(cur + 1));
+      } catch (e) {}
+      hideInstallBannerImmediately();
+    }
+
+    if (!isStandalone && !isInstallBannerMuted()) {
+      const banner = document.getElementById('installBanner');
+      const installBtn = document.getElementById('installBtn');
+      const label = banner.querySelector('span');
+      const ua = navigator.userAgent || '';
+      banner.style.whiteSpace = 'normal';
+      banner.style.maxWidth = '92vw';
+      banner.style.textAlign = 'center';
+      if (isIOS) {
+        label.innerHTML = '📲 להתקנה: לחץ על <strong>שתף ⬆️</strong> למטה ➔ <strong>"הוסף למסך הבית"</strong>';
+        installBtn.style.display = 'none';
+      } else if (/Firefox/i.test(ua)) {
+        label.innerHTML = '📲 להתקנה: לחץ על <strong>תפריט ⋮</strong> ➔ <strong>"התקן"</strong>';
+        installBtn.style.display = 'none';
+      }
+      banner.style.display = 'flex';
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (pendingAutoInstallClick) {
+        pendingAutoInstallClick = false;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => { deferredPrompt = null; hideInstallBannerImmediately(); });
+      }
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        hideInstallBannerImmediately();
+        return;
+      }
+      if (pendingAutoInstallClick) return;
+      pendingAutoInstallClick = true;
+      const installBtn = document.getElementById('installBtn');
+      if (installBtn) {
+        installBtn.disabled = true;
+        installBtn.innerHTML = '<span class="mini-install-spinner"></span>';
+      }
+      setTimeout(() => {
+        if (!pendingAutoInstallClick) return;
+        pendingAutoInstallClick = false;
+        const banner = document.getElementById('installBanner');
+        const label = banner.querySelector('span');
+        if (installBtn) installBtn.style.display = 'none';
+        label.innerHTML = isMobile
+          ? '📲 להתקנה: פתח תפריט <strong>⋮</strong> למעלה ➔ <strong>"התקן אפליקציה"</strong>'
+          : '📲 להתקנה: לחץ על אייקון ההתקנה בשורת הכתובת למעלה (או בתפריט <strong>⋮</strong> ➔ <strong>"התקן"</strong>)';
+      }, 3000);
+    });
 
     const savedHtml = localStorage.getItem(CACHE_KEY);
     if (savedHtml) {
@@ -54,7 +166,14 @@
 
     window.addEventListener('message', (ev) => {
       const d = ev && ev.data;
-      if (!d || typeof d !== 'object') return;
+      if (!d) return;
+
+      if (d === 'PORTAL_HIDE_INSTALL' || d.type === 'PORTAL_HIDE_INSTALL') {
+        hideInstallBannerImmediately();
+        return;
+      }
+
+      if (typeof d !== 'object') return;
 
       if (d.type === 'GAS_SNAPSHOT_READY' && ev.ports && ev.ports[0]) {
         livePort = ev.ports[0];
@@ -67,6 +186,7 @@
           if (id.type === 'GAS_SHOW_LIVE') {
             cachedFrame.style.display = 'none';
             liveFrame.classList.add('is-front');
+            hideInstallBannerImmediately();
           } else if (id.type === 'GAS_LOGOUT_RESET') {
             liveFrame.classList.remove('is-front');
             liveFrame.src = APP_URL;
