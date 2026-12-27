@@ -155,11 +155,11 @@
         : savedHtml;
       cachedFrame.srcdoc = injectedHtml;
       cachedFrame.style.display = 'block';
+      liveFrame.src = APP_URL + '?mode=bridge';
     } else {
       liveFrame.classList.add('is-front');
+      liveFrame.src = APP_URL;
     }
-
-    liveFrame.src = APP_URL;
 
     function forwardToLive(msg) {
       if (livePort) {
@@ -198,7 +198,15 @@
         return;
       }
 
-      if (d.type === 'GAS_SNAPSHOT_READY' && ev.ports && ev.ports[0]) {
+      if ((d.type === 'GAS_SNAPSHOT_READY' || d.type === 'BRIDGE_READY') && ev.ports && ev.ports[0]) {
+        if (d.gamesMap) {
+          try {
+            Object.keys(d.gamesMap).forEach(function(k) {
+              if (d.gamesMap[k]) localStorage.setItem(k, d.gamesMap[k]);
+              else localStorage.removeItem(k);
+            });
+          } catch (e) {}
+        }
         livePort = ev.ports[0];
         if (d.html) {
           try { localStorage.setItem(CACHE_KEY, d.html); } catch (e) {}
@@ -206,23 +214,36 @@
         livePort.onmessage = (innerEv) => {
           const id = innerEv && innerEv.data;
           if (!id) return;
-          if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED' || id.type === 'GAS_CACHED_AUTH_READY') {
+          if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED' || id.type === 'BRIDGE_LOGIN_ERR') {
             if (cachedFrame && cachedFrame.contentWindow) {
-              cachedFrame.contentWindow.postMessage(id, '*');
+              cachedFrame.contentWindow.postMessage({ type: 'GAS_LOGIN_FAILED_BACK_TO_CACHED', message: id.message }, '*');
+            }
+          } else if (id.type === 'GAS_CACHED_AUTH_READY' || id.type === 'BRIDGE_AUTH_OK') {
+            if (cachedFrame && cachedFrame.contentWindow) {
+              cachedFrame.contentWindow.postMessage({
+                type: 'GAS_CACHED_AUTH_READY',
+                studentKey: id.studentKey || '',
+                isGameSyncValid: id.isGameSyncValid !== undefined ? id.isGameSyncValid : true,
+                savedGame: id.savedGame || ''
+              }, '*');
             }
           } else if (id.type === 'GAS_SHOW_LIVE') {
             cachedFrame.style.display = 'none';
             liveFrame.classList.add('is-front');
             hideInstallBannerImmediately();
-          } else if (id.type === 'GAS_LOGOUT_RESET') {
+          } else if (id.type === 'GAS_LOGOUT_RESET' || id.type === 'BRIDGE_LOGOUT') {
             liveFrame.classList.remove('is-front');
-            liveFrame.src = APP_URL;
             livePort = null;
             const freshCached = localStorage.getItem(CACHE_KEY);
+            const freshGame = localStorage.getItem(GAME_CACHE_KEY) || '';
             if (freshCached) {
-              cachedFrame.srcdoc = freshCached;
+              cachedFrame.srcdoc = freshGame
+                ? freshCached.replace('</head>', '<script>window.__SHELL_SAVED_GAME_HTML__ = ' + JSON.stringify(freshGame) + ';<\/script></head>')
+                : freshCached;
               cachedFrame.style.display = 'block';
+              liveFrame.src = APP_URL + '?mode=bridge';
             } else {
+              liveFrame.src = APP_URL;
               liveFrame.classList.add('is-front');
             }
           }
@@ -235,8 +256,26 @@
         return;
       }
 
-      if (d.type === 'CACHED_SUBMIT_LOGIN' || d.type === 'CACHED_KEY_EVENT' || d.type === 'CACHED_FINALIZE_AND_SHOW_LIVE') {
-        forwardToLive(d);
+      if (d.type === 'CACHED_SUBMIT_LOGIN') {
+        forwardToLive({
+          type: 'BRIDGE_LOGIN',
+          username: d.username,
+          password: d.password,
+          preGameJson: d.preGameJson || ''
+        });
+      } else if (d.type === 'CACHED_KEY_EVENT' && d.seq) {
+        forwardToLive({ type: 'BRIDGE_QUICK_LOGIN', code: d.seq });
+      } else if (d.type === 'CACHED_FINALIZE_AND_SHOW_LIVE') {
+        forwardToLive({
+          type: 'BRIDGE_SAVE_GAME_PROGRESS',
+          finalGameJson: d.finalGameJson || '',
+          studentKey: d.studentKey || '',
+          isGameSyncValid: d.isGameSyncValid,
+          cloudSaved: d.cloudSaved || ''
+        });
+        cachedFrame.style.display = 'none';
+        liveFrame.classList.add('is-front');
+        hideInstallBannerImmediately();
       }
     });
   </script>
