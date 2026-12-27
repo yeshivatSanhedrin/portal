@@ -147,6 +147,10 @@
       }, 3000);
     });
 
+    function safeJsonForScriptTag(val) {
+      return JSON.stringify(val).replace(/<\//g, '<\\/');
+    }
+
     function buildHydratedCachedHtml(rawHtml) {
       if (!rawHtml) return '';
       const savedGame = localStorage.getItem(GAME_CACHE_KEY) || '';
@@ -160,8 +164,8 @@
         }
       } catch (e) {}
       const injectScript = '<script>' +
-        (savedGame ? 'window.__SHELL_SAVED_GAME_HTML__ = ' + JSON.stringify(savedGame) + ';' : '') +
-        'try { var _gb = ' + JSON.stringify(gamesBackup) + '; Object.keys(_gb).forEach(function(k){ if(!localStorage.getItem(k)) localStorage.setItem(k, _gb[k]); }); } catch(e) {}' +
+        (savedGame ? 'window.__SHELL_SAVED_GAME_HTML__ = ' + safeJsonForScriptTag(savedGame) + ';' : '') +
+        'try { var _gb = ' + safeJsonForScriptTag(gamesBackup) + '; Object.keys(_gb).forEach(function(k){ if(!localStorage.getItem(k)) localStorage.setItem(k, _gb[k]); }); } catch(e) {}' +
         '<\/script>';
       return rawHtml.replace('</head>', injectScript + '</head>');
     }
@@ -200,10 +204,11 @@
         return;
       }
 
-      if (d.type === 'GAS_SYNC_LOCAL_GAMES' && d.gamesMap) {
+      if ((d.type === 'GAS_SYNC_LOCAL_GAMES' || d.type === 'BRIDGE_SYNC_GAMES') && (d.gamesMap || d.gamesDump)) {
+        const mapObj = d.gamesMap || d.gamesDump;
         try {
-          Object.keys(d.gamesMap).forEach(function(k) {
-            if (d.gamesMap[k]) localStorage.setItem(k, d.gamesMap[k]);
+          Object.keys(mapObj).forEach(function(k) {
+            if (mapObj[k]) localStorage.setItem(k, mapObj[k]);
             else localStorage.removeItem(k);
           });
         } catch (e) {}
@@ -239,6 +244,14 @@
                 savedGame: id.savedGame || ''
               }, '*');
             }
+          } else if ((id.type === 'GAS_SYNC_LOCAL_GAMES' || id.type === 'BRIDGE_SYNC_GAMES') && (id.gamesMap || id.gamesDump)) {
+            const mapObj = id.gamesMap || id.gamesDump;
+            try {
+              Object.keys(mapObj).forEach(function(k) {
+                if (mapObj[k]) localStorage.setItem(k, mapObj[k]);
+                else localStorage.removeItem(k);
+              });
+            } catch (e) {}
           } else if (id.type === 'GAS_SHOW_LIVE') {
             cachedFrame.style.display = 'none';
             liveFrame.classList.add('is-front');
