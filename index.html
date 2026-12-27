@@ -188,6 +188,16 @@
         return;
       }
 
+      if (d.type === 'GAS_SYNC_LOCAL_GAMES' && d.gamesMap) {
+        try {
+          Object.keys(d.gamesMap).forEach(function(k) {
+            if (d.gamesMap[k]) localStorage.setItem(k, d.gamesMap[k]);
+            else localStorage.removeItem(k);
+          });
+        } catch (e) {}
+        return;
+      }
+
       if (d.type === 'GAS_SNAPSHOT_READY' && ev.ports && ev.ports[0]) {
         livePort = ev.ports[0];
         if (d.html) {
@@ -196,7 +206,7 @@
         livePort.onmessage = (innerEv) => {
           const id = innerEv && innerEv.data;
           if (!id) return;
-          if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED') {
+          if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED' || id.type === 'GAS_CACHED_AUTH_READY') {
             if (cachedFrame && cachedFrame.contentWindow) {
               cachedFrame.contentWindow.postMessage(id, '*');
             }
