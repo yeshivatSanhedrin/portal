@@ -475,12 +475,54 @@
           if (tEl) {
             tEl.style.color = isLocalGameLocked ? '#27ae60' : '#2980b9';
             tEl.innerText = isLocalGameLocked
-              ? 'מצב משחק נעול! מאמת פרטים...'
+              ? (window.__PORTAL_READY_BEHIND_GAME__ ? 'הנתונים מוכנים! (מצב משחק נעול)' : 'מצב משחק נעול! מאמת פרטים...')
               : 'מאמת סיסמה וטוען את האזור האישי...';
           }
-          postToBridge({ type: 'BRIDGE_SET_GAME_LOCK', locked: isLocalGameLocked, usedSecret: usedSecretLockLocal });
+          // אם המשחק שוחרר מנעילה ואתר התלמיד כבר מוכן מאחורי הקלעים -> שומרים וסוגרים מיד!
+          if (!isLocalGameLocked && window.__PORTAL_READY_BEHIND_GAME__) {
+            finalizeGameAndRevealPortal();
+          }
         }
       }
+    }
+
+    function finalizeGameAndRevealPortal() {
+      const authMeta = window.__PENDING_GAME_AUTH_META__ || null;
+      if (authMeta && authMeta.sessionToken && activeLocalGameApi && typeof activeLocalGameApi.getCurrentState === 'function') {
+        try {
+          const curState = activeLocalGameApi.getCurrentState();
+          if (curState) {
+            if (!authMeta.isGameSyncValid) {
+              // השרת פסל סנכרון -> משחזרים לגרסת הענן המקורית ולא שומרים התקדמות חדשה
+              if (authMeta.savedGame) {
+                if (activeLocalGameKey) localStorage.setItem(activeLocalGameKey, authMeta.savedGame);
+              } else if (activeLocalGameKey) {
+                localStorage.removeItem(activeLocalGameKey);
+              }
+            } else {
+              // השרת אישר -> שומרים מקומית ובגיליון!
+              const exactJsonStr = JSON.stringify(curState);
+              const nowStr = String(Date.now());
+              if (activeLocalGameKey) {
+                localStorage.setItem(activeLocalGameKey, exactJsonStr);
+                const visitKey = activeLocalGameKey.replace('student_game_', 'student_last_visit_');
+                localStorage.setItem(visitKey, nowStr);
+              }
+              postToBridge({
+                type: 'BRIDGE_SAVE_GAME_PROGRESS',
+                sessionToken: authMeta.sessionToken,
+                gameJson: exactJsonStr
+              });
+            }
+          }
+        } catch (e) {}
+      }
+      window.__PORTAL_READY_BEHIND_GAME__ = false;
+      window.__PENDING_GAME_AUTH_META__ = null;
+      document.getElementById('loginShell').style.display = 'none';
+      document.getElementById('portalFrame').classList.add('is-active');
+      hideInstallBannerImmediately();
+      stopLocalGameOverlay(false);
     }
     window.addEventListener('keydown', handleLocalGameLockKey, true);
     const MARKER_COLORS = ['#fff59d', '#c8e6c9', '#bbdefb', '#ffe0b2', '#e1bee7', '#f8bbd0'];
@@ -614,28 +656,30 @@
       }
 
       if (d.type === 'BRIDGE_AUTH_OK') {
-        let liveJson = preGameSnapshotJson;
-        try {
-          if (activeLocalGameApi && typeof activeLocalGameApi.getCurrentState === 'function') {
-            const st = activeLocalGameApi.getCurrentState();
-            if (st) liveJson = JSON.stringify(st);
-          }
-        } catch (e) {}
-
-        if (liveJson || isLocalGameLocked) {
-          postToBridge({
-            type: 'BRIDGE_SYNC_LIVE_STATE_BEFORE_MOUNT',
-            liveGameJson: liveJson,
-            isLocked: isLocalGameLocked,
-            usedSecret: usedSecretLockLocal,
-            startedAt: localGameStartedAt
-          });
+        if (d.studentKey && !activeLocalGameKey) {
+          activeLocalGameKey = 'student_game_' + d.studentKey;
         }
+        window.__PENDING_GAME_AUTH_META__ = {
+          sessionToken: d.sessionToken || '',
+          isGameSyncValid: Boolean(d.isGameSyncValid),
+          savedGame: d.savedGame || ''
+        };
+        window.__PORTAL_READY_BEHIND_GAME__ = true;
 
-        document.getElementById('loginShell').style.display = 'none';
-        document.getElementById('portalFrame').classList.add('is-active');
-        hideInstallBannerImmediately();
-        stopLocalGameOverlay(false);
+        if (isLocalGameLocked) {
+          // אתר התלמיד מוכן ברקע (מתחת למשחק), ונשארים לשחק עד שהמשתמש ישחרר את הקוד הסודי
+          document.getElementById('loginShell').style.display = 'none';
+          document.getElementById('portalFrame').classList.add('is-active');
+          hideInstallBannerImmediately();
+          const tEl = document.getElementById('loginGameTitle');
+          if (tEl) {
+            tEl.style.color = '#27ae60';
+            tEl.innerText = 'הנתונים מוכנים! (מצב משחק נעול)';
+          }
+        } else {
+          // המשחק לא נעול -> שומרים מיד לגיליון, סוגרים את המשחק וחושפים את אתר התלמיד
+          finalizeGameAndRevealPortal();
+        }
         return;
       }
 
