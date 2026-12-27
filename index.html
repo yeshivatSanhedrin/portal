@@ -170,6 +170,26 @@
       return rawHtml.replace('</head>', injectScript + '</head>');
     }
 
+    function focusCachedLoginInput() {
+      if (isMobile) return;
+      try {
+        cachedFrame.inert = false;
+        cachedFrame.focus();
+        const doc = cachedFrame.contentDocument || (cachedFrame.contentWindow && cachedFrame.contentWindow.document);
+        if (doc) {
+          const uInp = doc.getElementById('usernameInput');
+          if (uInp) uInp.focus();
+        }
+      } catch (e) {}
+    }
+
+    cachedFrame.addEventListener('load', function() {
+      if (cachedFrame.style.display === 'block') {
+        focusCachedLoginInput();
+        setTimeout(focusCachedLoginInput, 50);
+      }
+    });
+
     const savedHtml = localStorage.getItem(CACHE_KEY);
     if (savedHtml) {
       cachedFrame.srcdoc = buildHydratedCachedHtml(savedHtml);
@@ -255,18 +275,24 @@
               });
             } catch (e) {}
           } else if (id.type === 'GAS_SHOW_LIVE') {
+            liveFrame.inert = false;
+            cachedFrame.inert = true;
             cachedFrame.style.display = 'none';
             liveFrame.classList.add('is-front');
             hideInstallBannerImmediately();
           } else if (id.type === 'GAS_LOGOUT_RESET' || id.type === 'BRIDGE_LOGOUT') {
+            liveFrame.inert = true;
             liveFrame.classList.remove('is-front');
             livePort = null;
             const freshCached = localStorage.getItem(CACHE_KEY);
             if (freshCached) {
+              cachedFrame.inert = false;
               cachedFrame.srcdoc = buildHydratedCachedHtml(freshCached);
               cachedFrame.style.display = 'block';
+              focusCachedLoginInput();
               liveFrame.src = APP_URL + '?mode=bridge';
             } else {
+              liveFrame.inert = false;
               liveFrame.src = APP_URL;
               liveFrame.classList.add('is-front');
             }
@@ -297,6 +323,8 @@
           isGameSyncValid: d.isGameSyncValid,
           cloudSaved: d.cloudSaved || ''
         });
+        liveFrame.inert = false;
+        cachedFrame.inert = true;
         cachedFrame.style.display = 'none';
         liveFrame.classList.add('is-front');
         hideInstallBannerImmediately();
