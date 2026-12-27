@@ -614,15 +614,28 @@
       }
 
       if (d.type === 'BRIDGE_AUTH_OK') {
+        let liveJson = preGameSnapshotJson;
+        try {
+          if (activeLocalGameApi && typeof activeLocalGameApi.getCurrentState === 'function') {
+            const st = activeLocalGameApi.getCurrentState();
+            if (st) liveJson = JSON.stringify(st);
+          }
+        } catch (e) {}
+
+        if (liveJson || isLocalGameLocked) {
+          postToBridge({
+            type: 'BRIDGE_SYNC_LIVE_STATE_BEFORE_MOUNT',
+            liveGameJson: liveJson,
+            isLocked: isLocalGameLocked,
+            usedSecret: usedSecretLockLocal,
+            startedAt: localGameStartedAt
+          });
+        }
+
         document.getElementById('loginShell').style.display = 'none';
         document.getElementById('portalFrame').classList.add('is-active');
         hideInstallBannerImmediately();
-        if (!isLocalGameLocked) {
-          stopLocalGameOverlay(false);
-        } else {
-          const tEl = document.getElementById('loginGameTitle');
-          if (tEl) tEl.innerText = 'הנתונים מוכנים! (מצב משחק נעול)';
-        }
+        stopLocalGameOverlay(false);
         return;
       }
 
