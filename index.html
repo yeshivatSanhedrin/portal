@@ -209,7 +209,7 @@
         return;
       }
 
-      if (d.type === 'CACHED_SUBMIT_LOGIN' || d.type === 'CACHED_KEY_EVENT') {
+      if (d.type === 'CACHED_SUBMIT_LOGIN') {
         cachedFrame.style.display = 'none';
         liveFrame.classList.add('is-front');
         try {
@@ -217,6 +217,8 @@
           liveFrame.focus();
           if (liveFrame.contentWindow) liveFrame.contentWindow.focus();
         } catch (err) {}
+        forwardToLive(d);
+      } else if (d.type === 'CACHED_KEY_EVENT') {
         forwardToLive(d);
       }
     });
