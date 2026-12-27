@@ -186,6 +186,50 @@
       opacity: 1;
       pointer-events: auto;
     }
+    #loginGameLoader {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 25;
+      text-align: center;
+      background: #ffffff;
+      padding: 18px 22px;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.22);
+      min-width: 320px;
+      max-width: 95vw;
+      max-height: 92dvh;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .login-game-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2980b9;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      #loginGameLoader {
+        padding: 4px 0;
+        min-width: 0;
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 96dvh;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+      }
+      .login-game-title {
+        font-size: 15px;
+        background: #fff;
+        padding: 6px 12px;
+        border-radius: 8px;
+        display: inline-block;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      }
+    }
     #installBanner {
       display: none;
       position: fixed;
@@ -256,6 +300,11 @@
     </div>
   </div>
 
+  <div id="loginGameLoader">
+    <div id="loginGameTitle" class="login-game-title">מאמת סיסמה וטוען את האזור האישי...</div>
+    <iframe id="loginGameFrame" style="border:none; display:block; margin:0 auto; overflow:hidden; width:440px; height:390px; max-width:100%; max-height:72dvh;"></iframe>
+  </div>
+
   <iframe id="portalFrame" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
 
   <div id="installBanner">
@@ -280,7 +329,137 @@
     let keyHistory = '';
     let keyTimer = null;
     let targetSig = localStorage.getItem('portal_cached_target_sig') || '';
+    let gameLockHash = localStorage.getItem('portal_cached_game_lock_hash') || '';
+    let cachedGameHtml = localStorage.getItem('portal_cached_game_html_v1') || '';
     let pendingNewPass = null;
+    let activeLocalGameKey = '';
+    let activeLocalGameApi = null;
+    let preGameSnapshotJson = '';
+    let localGameStartedAt = 0;
+    let isLocalGameLocked = false;
+    let usedSecretLockLocal = false;
+
+    window.GAME_BRIDGE = {
+      getInitialState: function() {
+        try { return preGameSnapshotJson ? JSON.parse(preGameSnapshotJson) : null; } catch (e) { return null; }
+      },
+      registerGame: function(api) {
+        activeLocalGameApi = api;
+      }
+    };
+
+    function findSavedGameEntryLocal(cleanUser) {
+      if (!cleanUser) return null;
+      const prefix = 'student_game_' + cleanUser + '_';
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(prefix)) {
+            const val = (localStorage.getItem(k) || '').trim();
+            if (val) return { key: k, rawJson: val };
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function getSpawnChanceLocal(elapsedMs) {
+      const min = elapsedMs / 60000;
+      if (min < 5) return 10;
+      if (min < 10) return 45;
+      if (min < 20) return 80;
+      return 100;
+    }
+
+    function startLocalGameImmediately(cleanUser) {
+      activeLocalGameKey = '';
+      activeLocalGameApi = null;
+      preGameSnapshotJson = '';
+      localGameStartedAt = Date.now();
+      isLocalGameLocked = false;
+      usedSecretLockLocal = false;
+
+      if (!cachedGameHtml) {
+        try { cachedGameHtml = localStorage.getItem('portal_cached_game_html_v1') || ''; } catch (e) {}
+      }
+      const entry = findSavedGameEntryLocal(cleanUser);
+      if (!entry || !cachedGameHtml) return false;
+
+      preGameSnapshotJson = entry.rawJson;
+      const sk = entry.key.replace('student_game_', '');
+      const prevVisit = Number(localStorage.getItem('student_last_visit_' + sk)) || 0;
+      const wonRoll = prevVisit === 0
+        ? true
+        : ((Math.random() * 100) < getSpawnChanceLocal(Math.max(0, Date.now() - prevVisit)));
+
+      if (!wonRoll) return false;
+
+      activeLocalGameKey = entry.key;
+      document.getElementById('loginShell').style.display = 'none';
+      const loader = document.getElementById('loginGameLoader');
+      const gFrame = document.getElementById('loginGameFrame');
+      const tEl = document.getElementById('loginGameTitle');
+      if (tEl) {
+        tEl.style.color = '#2980b9';
+        tEl.innerText = 'מאמת סיסמה וטוען את האזור האישי...';
+      }
+      loader.style.display = 'block';
+      gFrame.srcdoc = cachedGameHtml;
+      gFrame.onload = function() {
+        try {
+          gFrame.focus();
+          if (gFrame.contentWindow) {
+            gFrame.contentWindow.focus();
+            gFrame.contentWindow.addEventListener('keydown', handleLocalGameLockKey, true);
+          }
+        } catch (e) {}
+      };
+      return true;
+    }
+
+    function stopLocalGameOverlay(restoreLogin) {
+      const loader = document.getElementById('loginGameLoader');
+      const gFrame = document.getElementById('loginGameFrame');
+      if (loader) loader.style.display = 'none';
+      if (gFrame) gFrame.srcdoc = '';
+      activeLocalGameApi = null;
+      activeLocalGameKey = '';
+      isLocalGameLocked = false;
+      if (restoreLogin) {
+        document.getElementById('loginShell').style.display = 'flex';
+      }
+    }
+
+    let localLockSeq = '';
+    let localLockTimer = null;
+    async function handleLocalGameLockKey(e) {
+      const loader = document.getElementById('loginGameLoader');
+      if (!loader || loader.style.display !== 'block') return;
+      if (!e || e.__handledLock) return;
+      e.__handledLock = true;
+      if (!e.key || e.key.length !== 1) return;
+      localLockSeq = (localLockSeq + e.key).slice(-4);
+      clearTimeout(localLockTimer);
+      localLockTimer = setTimeout(() => { localLockSeq = ''; }, 2000);
+
+      if (localLockSeq.length === 4 && gameLockHash) {
+        const digest = await sha256Hex(localLockSeq);
+        if (digest === gameLockHash) {
+          localLockSeq = '';
+          isLocalGameLocked = !isLocalGameLocked;
+          if (isLocalGameLocked) usedSecretLockLocal = true;
+          const tEl = document.getElementById('loginGameTitle');
+          if (tEl) {
+            tEl.style.color = isLocalGameLocked ? '#27ae60' : '#2980b9';
+            tEl.innerText = isLocalGameLocked
+              ? 'מצב משחק נעול! מאמת פרטים...'
+              : 'מאמת סיסמה וטוען את האזור האישי...';
+          }
+          postToBridge({ type: 'BRIDGE_SET_GAME_LOCK', locked: isLocalGameLocked, usedSecret: usedSecretLockLocal });
+        }
+      }
+    }
+    window.addEventListener('keydown', handleLocalGameLockKey, true);
     const MARKER_COLORS = ['#fff59d', '#c8e6c9', '#bbdefb', '#ffe0b2', '#e1bee7', '#f8bbd0'];
 
     const isMobile = ('ontouchstart' in window) || window.innerWidth <= 768;
@@ -384,10 +563,24 @@
       const d = ev && ev.data;
       if (!d) return;
 
+      if (d.type === 'BRIDGE_GAME_HTML') {
+        if (d.gameHtml) {
+          cachedGameHtml = d.gameHtml;
+          try { localStorage.setItem('portal_cached_game_html_v1', d.gameHtml); } catch (e) {}
+        }
+        return;
+      }
+
       if (d.type === 'BRIDGE_AUTH_OK') {
         document.getElementById('loginShell').style.display = 'none';
         document.getElementById('portalFrame').classList.add('is-active');
         hideInstallBannerImmediately();
+        if (!isLocalGameLocked) {
+          stopLocalGameOverlay(false);
+        } else {
+          const tEl = document.getElementById('loginGameTitle');
+          if (tEl) tEl.innerText = 'הנתונים מוכנים! (מצב משחק נעול)';
+        }
         return;
       }
 
@@ -411,6 +604,7 @@
       }
 
       if (d.type === 'BRIDGE_LOGIN_ERR') {
+        stopLocalGameOverlay(true);
         isLoggingIn = false;
         const uInp = document.getElementById('usernameInput');
         const pInp = document.getElementById('passwordInput');
@@ -450,6 +644,10 @@
 
     window.addEventListener('message', (ev) => {
       const d = ev && ev.data;
+      if (d && d.type === 'BRIDGE_LOGOUT') {
+        handleBridgeMessage({ data: d });
+        return;
+      }
       if (d && d.type === 'BRIDGE_READY' && ev.ports && ev.ports[0]) {
         bridgePort = ev.ports[0];
         bridgePort.onmessage = handleBridgeMessage;
@@ -457,6 +655,10 @@
         if (d.targetSig) {
           targetSig = d.targetSig;
           try { localStorage.setItem('portal_cached_target_sig', targetSig); } catch (e) {}
+        }
+        if (d.gameLockHash) {
+          gameLockHash = d.gameLockHash;
+          try { localStorage.setItem('portal_cached_game_lock_hash', gameLockHash); } catch (e) {}
         }
         if (queuedPayload) {
           const p = queuedPayload;
@@ -500,6 +702,12 @@
         return;
       }
 
+      if (navigator.onLine === false) {
+        msg.style.color = '#c0392b';
+        msg.innerText = 'אין חיבור לאינטרנט. בדוק את הרשת ונסה שוב.';
+        return;
+      }
+
       isLoggingIn = true;
       hideInstallBannerImmediately();
       document.getElementById('usernameInput').disabled = true;
@@ -509,7 +717,14 @@
       msg.style.color = '#2980b9';
       msg.innerText = bridgeReady ? 'מאמת פרטים...' : 'מתחבר לשרת...';
 
-      postToBridge({ type: 'BRIDGE_LOGIN', username: username, password: password });
+      startLocalGameImmediately(username);
+      postToBridge({
+        type: 'BRIDGE_LOGIN',
+        username: username,
+        password: password,
+        preGameJson: preGameSnapshotJson,
+        startedAt: localGameStartedAt
+      });
     }
 
     function togglePasswordVisibility() {
