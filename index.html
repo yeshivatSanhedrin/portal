@@ -231,7 +231,9 @@
         livePort.onmessage = (innerEv) => {
           const id = innerEv && innerEv.data;
           if (!id) return;
-          if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED' || id.type === 'BRIDGE_LOGIN_ERR') {
+          if (id.type === 'GAS_SNAPSHOT_READY' && id.html) {
+            try { localStorage.setItem(CACHE_KEY, id.html); } catch (e) {}
+          } else if (id.type === 'GAS_LOGIN_FAILED_BACK_TO_CACHED' || id.type === 'BRIDGE_LOGIN_ERR') {
             if (cachedFrame && cachedFrame.contentWindow) {
               cachedFrame.contentWindow.postMessage({ type: 'GAS_LOGIN_FAILED_BACK_TO_CACHED', message: id.message }, '*');
             }
