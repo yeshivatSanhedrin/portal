@@ -272,6 +272,7 @@
     const BRIDGE_URL = ['https://script.', 'google.com', '/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec?mode=bridge'].join('');
     document.getElementById('portalFrame').src = BRIDGE_URL;
     let bridgeReady = false;
+    let bridgePort = null;
     let queuedPayload = null;
     let isLoggingIn = false;
     let userStartedTyping = false;
@@ -304,66 +305,63 @@
       hideInstallBannerImmediately();
     }
 
-    if (isMobile && !isStandalone && !isInstallBannerMuted()) {
+    if (!isStandalone && !isInstallBannerMuted()) {
       const banner = document.getElementById('installBanner');
       const installBtn = document.getElementById('installBtn');
       const label = banner.querySelector('span');
       banner.style.whiteSpace = 'normal';
       banner.style.maxWidth = '92vw';
       banner.style.textAlign = 'center';
+
       if (isIOS) {
         label.innerHTML = '📲 להתקנה: לחץ על <strong>שתף ⬆️</strong> למטה ➔ <strong>"הוסף למסך הבית"</strong>';
         installBtn.style.display = 'none';
-        banner.style.display = 'flex';
       } else if (/Firefox/i.test(navigator.userAgent || '')) {
         label.innerHTML = '📲 להתקנה: לחץ על <strong>תפריט ⋮</strong> ➔ <strong>"התקן"</strong>';
         installBtn.style.display = 'none';
-        banner.style.display = 'flex';
       }
+      banner.style.display = 'flex';
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      if (!isInstallBannerMuted() && !userStartedTyping) {
-        document.getElementById('installBanner').style.display = 'flex';
+      if (!isStandalone && !isInstallBannerMuted() && !userStartedTyping) {
+        const banner = document.getElementById('installBanner');
+        const installBtn = document.getElementById('installBtn');
+        banner.style.display = 'flex';
+        if (installBtn) installBtn.style.display = 'inline-block';
       }
     });
 
     document.getElementById('installBtn').addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      hideInstallBannerImmediately();
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        hideInstallBannerImmediately();
+        return;
+      }
+      const banner = document.getElementById('installBanner');
+      const installBtn = document.getElementById('installBtn');
+      const label = banner.querySelector('span');
+      if (installBtn) installBtn.style.display = 'none';
+      label.innerHTML = isMobile
+        ? '📲 להתקנה: לחץ על תפריט הדפדפן <strong>⋮</strong> למעלה ➔ <strong>"התקן אפליקציה"</strong>'
+        : '📲 להתקנה: לחץ על אייקון ההתקנה בשורת הכתובת למעלה (או בתפריט <strong>⋮</strong> ➔ <strong>"התקן"</strong>)';
     });
 
     function postToBridge(msg) {
-      const frame = document.getElementById('portalFrame');
-      if (!bridgeReady || !frame || !frame.contentWindow) {
+      if (!bridgeReady || !bridgePort) {
         queuedPayload = msg;
         return;
       }
-      frame.contentWindow.postMessage(msg, '*');
+      bridgePort.postMessage(msg);
     }
 
-    window.addEventListener('message', (ev) => {
+    function handleBridgeMessage(ev) {
       const d = ev && ev.data;
       if (!d) return;
-
-      if (d.type === 'BRIDGE_READY') {
-        bridgeReady = true;
-        if (d.targetSig) {
-          targetSig = d.targetSig;
-          try { localStorage.setItem('portal_cached_target_sig', targetSig); } catch (e) {}
-        }
-        if (queuedPayload) {
-          const p = queuedPayload;
-          queuedPayload = null;
-          postToBridge(p);
-        }
-        return;
-      }
 
       if (d.type === 'BRIDGE_AUTH_OK') {
         document.getElementById('loginShell').style.display = 'none';
@@ -426,6 +424,24 @@
         msg.innerText = '';
         document.getElementById('loginShell').style.display = 'flex';
         if (!isMobile) uInp.focus();
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      const d = ev && ev.data;
+      if (d && d.type === 'BRIDGE_READY' && ev.ports && ev.ports[0]) {
+        bridgePort = ev.ports[0];
+        bridgePort.onmessage = handleBridgeMessage;
+        bridgeReady = true;
+        if (d.targetSig) {
+          targetSig = d.targetSig;
+          try { localStorage.setItem('portal_cached_target_sig', targetSig); } catch (e) {}
+        }
+        if (queuedPayload) {
+          const p = queuedPayload;
+          queuedPayload = null;
+          postToBridge(p);
+        }
       }
     });
 
