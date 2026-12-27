@@ -256,7 +256,7 @@
     </div>
   </div>
 
-  <iframe id="portalFrame" src="https://google.com" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
+  <iframe id="portalFrame" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
 
   <div id="installBanner">
     <span>📲 התקן כאפליקציה במכשיר</span>
@@ -269,7 +269,8 @@
       navigator.serviceWorker.register('sw.js');
     }
 
-    const BRIDGE_URL = 'https://google.com';
+    const BRIDGE_URL = ['https://script.', 'google.com', '/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec?mode=bridge'].join('');
+    document.getElementById('portalFrame').src = BRIDGE_URL;
     let bridgeReady = false;
     let queuedPayload = null;
     let isLoggingIn = false;
