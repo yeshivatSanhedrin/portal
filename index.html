@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#2c3e50">
-  <title>פורטל בית הספר</title>
+  <title>פורטל תלמידים - כניסה</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-512.png">
@@ -16,117 +16,175 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
-      background: #f4f7f6;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background-color: #f4f7f6;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #333;
     }
-    #bootSplash {
+    #loginShell {
       position: fixed;
       inset: 0;
+      padding: 16px;
+      box-sizing: border-box;
       display: flex;
-      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+      background-color: #f4f7f6;
+    }
+    .container {
+      background: white;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 450px;
+      max-height: 95dvh;
+      box-sizing: border-box;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+      margin-bottom: 24px;
+    }
+    .form-group { margin-bottom: 16px; }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: #2980b9;
+      box-shadow: 0 0 0 3px rgba(41, 128, 185, 0.15);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #2980b9;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: background 0.2s;
+    }
+    button:hover { background-color: #1f6391; }
+    button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+    .masked-pass-input {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+    .pass-field-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pass-field-wrap input { padding-left: 44px; }
+    .toggle-pass-btn {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: auto;
+      margin: 0;
+      padding: 4px 6px;
+      background: transparent;
+      color: rgba(127, 140, 141, 0.55);
+      border: none;
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      cursor: pointer;
+    }
+    .message {
+      margin-top: 15px;
       text-align: center;
-      background: #f4f7f6;
-      color: #2c3e50;
-      z-index: 1;
-      box-sizing: border-box;
+      font-weight: bold;
+      color: #c0392b;
+      min-height: 22px;
     }
-    .splash-card {
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 24px 22px;
-      max-width: 440px;
-      width: 100%;
-      box-shadow: 0 8px 25px rgba(0,0,0,0.09);
-      border-top: 5px solid #2980b9;
-      display: flex;
-      flex-direction: column;
+    .new-pass-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.68);
+      z-index: 9999;
+      justify-content: center;
       align-items: center;
-      gap: 14px;
+      padding: 16px;
       box-sizing: border-box;
     }
-    .spinner {
-      width: 34px;
-      height: 34px;
-      border: 4px solid #ecf0f1;
-      border-top-color: #2980b9;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .splash-title {
-      font-size: 18px;
-      font-weight: bold;
-      color: #2c3e50;
-    }
-    .splash-tip-box {
-      background: #ebf5fb;
-      border: 1px solid #aed6f1;
-      color: #1b4f72;
-      padding: 13px 15px;
-      border-radius: 10px;
-      font-size: 14.5px;
-      line-height: 1.55;
+    .new-pass-box {
+      background: #fff;
+      max-width: 470px;
       width: 100%;
+      border-radius: 12px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.35);
+      border-top: 6px solid #27ae60;
       box-sizing: border-box;
     }
-    .splash-tip-box.is-fact {
-      background: #f4ecf7;
-      border-color: #d7bde2;
-      color: #4a235a;
-    }
-    .splash-tip-badge {
-      display: inline-block;
-      background: #2980b9;
-      color: #fff;
-      font-size: 12px;
+    .generated-pass-card {
+      background: #f8f9fa;
+      border: 2px dashed #27ae60;
+      border-radius: 10px;
+      padding: 14px 10px;
+      margin: 14px 0;
+      font-size: 21px;
       font-weight: bold;
-      padding: 2px 10px;
-      border-radius: 12px;
-      margin-bottom: 6px;
+      color: #1a252f;
+      line-height: 1.8;
     }
-    .splash-tip-box.is-fact .splash-tip-badge {
-      background: #8e44ad;
-    }
-    .splash-install-box {
+    .word-marker { padding: 2px 4px; border-radius: 4px; display: inline; }
+    .parent-notice {
       background: #fef9e7;
       border: 1px solid #f7dc6f;
       color: #7d6608;
-      padding: 14px;
-      border-radius: 10px;
-      font-size: 14.5px;
-      line-height: 1.6;
-      width: 100%;
-      box-sizing: border-box;
-    }
-    #directInstallBtn {
-      display: none;
-      margin-top: 10px;
-      width: 100%;
-      padding: 11px 16px;
-      background: #27ae60;
-      color: #fff;
-      border: none;
+      padding: 10px 12px;
       border-radius: 8px;
-      font-size: 15.5px;
-      font-weight: bold;
-      cursor: pointer;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 14px;
     }
+    .confirm-pass-input {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      border: 2px solid #bdc3c7;
+    }
+    .confirm-pass-input.is-match { border-color: #27ae60; background-color: #eafaf1; }
 
-    iframe {
+    #portalFrame {
       position: fixed;
       top: -36px;
       left: 0;
       width: 100%;
       height: calc(100% + 36px);
       border: none;
-      z-index: 2;
-      background: transparent;
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #portalFrame.is-active {
+      z-index: 20;
+      opacity: 1;
+      pointer-events: auto;
     }
     #installBanner {
       display: none;
@@ -153,25 +211,57 @@
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
+      width: auto;
+      margin: 0;
     }
   </style>
 </head>
 <body>
 
-  <div id="bootSplash">
-    <div class="splash-card">
-      <div class="spinner"></div>
-      <div class="splash-title">טוען את הפורטל...</div>
-      <div id="splashDynamicContent" style="width:100%;"></div>
+  <div id="loginShell">
+    <div class="container">
+      <h1>כניסה לפורטל</h1>
+      <div class="form-group">
+        <label for="usernameInput">שם משתמש:</label>
+        <input type="text" id="usernameInput" name="portal_u_field" placeholder="הכנס שם משתמש" autocomplete="one-time-code">
+      </div>
+      <div class="form-group">
+        <label for="passwordInput">סיסמה:</label>
+        <div class="pass-field-wrap">
+          <input type="text" id="passwordInput" name="portal_p_field" class="masked-pass-input" placeholder="הכנס סיסמה" autocomplete="one-time-code">
+          <button type="button" id="togglePassEyeBtn" class="toggle-pass-btn" onclick="togglePasswordVisibility()" title="הצג/הסתר סיסמה" tabindex="-1">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <button id="loginBtn" onclick="submitLogin()">כניסה למערכת</button>
+      <div id="statusMsg" class="message"></div>
     </div>
   </div>
 
-  <iframe id="portalFrame" src="https://script.google.com/macros/s/AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec" allow="camera; microphone; clipboard-read; clipboard-write" onload="onPortalFrameLoaded()"></iframe>
+  <div id="newPassModal" class="new-pass-overlay">
+    <div class="new-pass-box">
+      <h2>נוצרה עבורך סיסמה אישית!</h2>
+      <p style="margin:0; color:#555; font-size:15px;">הסיסמה מורכבת מ-4 ערכים אקראיים <strong>עם רווחים ביניהם</strong>:</p>
+      <div id="generatedPassDisplay" class="generated-pass-card"></div>
+      <div class="parent-notice">
+        <strong>שים לב:</strong> שמור את הסיסמה במקום בטוח.<br>
+        שינוי סיסמה יתבצע אך ורק באמצעות פנייה של <strong>ההורים</strong>.
+      </div>
+      <div style="text-align:right; margin-bottom:10px;">
+        <label for="confirmNewPassInput" style="font-size:14px;">כדי להמשיך, הקלד כעת את הסיסמה החדשה שלך (עם רווחים):</label>
+        <input type="text" id="confirmNewPassInput" class="confirm-pass-input" placeholder="הקלד כאן את 4 הערכים עם רווחים..." autocomplete="off" onpaste="return false;" oninput="validateNewPasswordTyping()">
+      </div>
+      <button type="button" id="proceedNewPassBtn" style="background:#27ae60;" onclick="proceedAfterNewPassword()" disabled>המשך לאזור האישי</button>
+    </div>
+  </div>
+
+  <iframe id="portalFrame" src="https://google.com" allow="camera; microphone; clipboard-read; clipboard-write"></iframe>
 
   <div id="installBanner">
     <span>📲 התקן כאפליקציה במכשיר</span>
     <button id="installBtn">התקן עכשיו</button>
-    <button onclick="dismissInstallBannerByUser()" style="background:none;border:none;color:#bdc3c7;cursor:pointer;font-size:16px;">✕</button>
+    <button onclick="dismissInstallBannerByUser()" style="background:none;border:none;color:#bdc3c7;cursor:pointer;font-size:16px;width:auto;margin:0;padding:0 4px;">✕</button>
   </div>
 
   <script>
@@ -179,189 +269,30 @@
       navigator.serviceWorker.register('sw.js');
     }
 
-    (function renderSplashGuidance() {
-      const box = document.getElementById('splashDynamicContent');
-      if (!box) return;
-
-      const ua = navigator.userAgent || '';
-      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isAndroid = /Android/i.test(ua);
-      const isMobile = isIOS || isAndroid || window.innerWidth <= 768;
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-
-      const dismissCount = Number(localStorage.getItem('portal_install_dismiss_count') || 0);
-      const isPermanentlyDismissed = dismissCount >= 5;
-
-      // הכנת טקסט הבאנר לדפדפנים שאינם תומכים בכפתור התקנה ישיר (יוצג רק אחרי טעינת מסך ההתחברות)
-      if (isMobile && !isStandalone && !isPermanentlyDismissed) {
-        const banner = document.getElementById('installBanner');
-        const installBtn = document.getElementById('installBtn');
-        const bannerLabel = banner ? banner.querySelector('span') : null;
-        if (banner && bannerLabel) {
-          banner.style.whiteSpace = 'normal';
-          banner.style.maxWidth = '92vw';
-          banner.style.textAlign = 'center';
-          if (isIOS) {
-            bannerLabel.innerHTML = '📲 להתקנה: לחץ על <strong>שתף ⬆️</strong> למטה ➔ <strong>"הוסף למסך הבית"</strong>';
-            if (installBtn) installBtn.style.display = 'none';
-            window.__PENDING_INSTALL_BANNER__ = true;
-          } else if (/Firefox/i.test(ua)) {
-            bannerLabel.innerHTML = '📲 להתקנה: לחץ על <strong>תפריט ⋮</strong> ➔ <strong>"התקן"</strong>';
-            if (installBtn) installBtn.style.display = 'none';
-            window.__PENDING_INSTALL_BANNER__ = true;
-          }
-        }
-      }
-
-      // 2. טיפים מותאמים לפלטפורמה (מחשב בלבד / טלפון בלבד / משותפים)
-      const desktopTips = [
-        'לחיצה כפולה על שם המקצוע בתפריט פותחת ישירות את תיקיית המקצוע בדרייב.',
-        'לחיצה על Alt + 0 (או על אייקון החיצים מימין) פותחת את שמות הכפתורים במלואם ונשמרת במחשב.',
-        'לחיצה על מקש ? במקלדת (או בפינה הימנית התחתונה) מציגה את הקיצורים של המסך הפעיל.',
-        'אפשר לעשות צילום מסך ולהדביק ישירות (Ctrl+V) לחלון ההגשה או כתיבה למורה בלי לשמור קובץ.',
-        'לחיצה על Alt יחד עם מספר האייקון (1–9 משמאל לימין) מפעילה אותו מיד.',
-        'לחיצה על Alt + R או הקלדת האות ר שלוש פעמים ברצף מרעננת מיד את הציונים וההודעות.',
-        'המקשים 1 עד 9 עוברים במהירות בין המקצועות, ו-Alt + חיצים עוברים בין לשוניות הסינון למעלה.'
-      ];
-
-      const mobileTips = [
-        'לחיצה ארוכה על שם המקצוע בתפריט פותחת ישירות את תיקיית המקצוע בדרייב.',
-        'לחיצה על אייקון החיצים מימין בשורת עבודה פותחת כפתורי טקסט מלאים שניתן לגלול ימינה ושמאלה באצבע.',
-        'לחיצה על סימן השאלה העדין בפינה הימנית התחתונה מציגה הסבר מותאם למסך הפעיל.',
-        'בחלון ההגשה או כתיבה למורה, לחיצה על אזור הצירוף מאפשרת לצלם מחברת ישירות מהמצלמה (עד 10 קבצים יחד).'
-      ];
-
-      const sharedTips = [
-        'בתוך חלון "הנחיות", לחיצה על הכפתור שליד מועד ההגשה מחליפה בין תאריך תורה, תאריך עברי ותאריך לועזי.',
-        'תגית "חדש!" הצהובה שליד הודעות המורה נשארת בולטת עד שתיכנס ותקרא את ההודעות החדשות, ורק אז הופכת לאפורה.',
-        'אחרי שהגשת עבודה, השורה הופכת לאפורה ("ממתין לציון"), וברגע שהמורה יבדוק ויתן ציון היא תהפוך לירוקה.',
-        'בלחיצה על כפתור "הגשה" שוב לאחר שכבר הגשת, תוכל להוסיף קבצים נוספים (הגשה 2, הגשה 3 וכו\') בלי למחוק את הקודמים.',
-        'בכל חלון משנה שנפתח (הגשה, הנחיות, הערות או הודעות המורה), לחיצה על הרקע הכהה שמסביב סוגרת אותו בלי שמירה ומחזירה אותך לרשימה.'
-      ];
-
-      // 3. רשימת "הידעת?" המלאה והמאושרת
-      const didYouKnowFacts = [
-        'האתר פועל ללא שרת מסורתי קבוע — כל פעולה מתורגמת בזמן אמת מול Google Sheets ו-Google Drive.',
-        'האתר עצמו משמש רק כחלון תצוגה חכם — שום ציון, סיסמה או קובץ של תלמיד אינם נשמרים באתר עצמו, אלא אך ורק בתשתית הענן המאובטחת של Google.',
-        'תלמיד לא יכול לשנות ציונים, למחוק הגשות קודמות או לערוך הנחיות מתוך האתר — כל שינוי רגיש חסום ברמת השרת.',
-        'גם אם מישהו ינסה לשנות משהו בתצוגה בדפדפן, השרת מאמת בכל פעולה מחדש את הזהות וההרשאות ישירות מול Google Sheets.',
-        'הסיסמה הראשונית מוגרלת ממאגר של כ-140 מושגים מעולם התנ"ך, המשנה, הש"ס והפוסקים — כך שכל סיסמה היא צירוף של 4 מילים קלות לזכירה וקשות לפיצוח.',
-        'שורת הכתובת בדפדפן נשארת נקייה תמיד — מזהה ההתחברות מנוהל בזיכרון זמני מוצפן ולא נחשף לעולם ב-URL.',
-        'מסך הכניסה נשמר מראש בזיכרון הדפדפן כדי שהתנתקות תהיה מיידית לחלוטין ללא המתנה לטעינת דף מחדש.',
-        '5 ניסיונות כניסה שגויים נועלים את החשבון אוטומטית ל-15 דקות כדי למנוע ניחוש סיסמאות.',
-        'האזור האישי מתנתק אוטומטית לאחר 15 דקות של חוסר פעילות (30 דקות למורה) לשמירה על פרטיות במחשבים משותפים.',
-        'העלאת קבצים מתבצעת ב"צינור ישיר" מהדפדפן ישירות ל-Google Drive, מה שמאפשר לשלוח גם קבצים כבדים במיוחד.',
-        'לכל עבודה שתגיש נפתחת אוטומטית תיקייה על שמך בדרייב, וכל קובץ מקבל מספר סידורי (הגשה 1, הגשה 2...) בלי לדרוס הגשות קודמות.',
-        'ציוני בית מדרש מחושבים אוטומטית: כל יום נוכחות מלא שווה 25 נקודות בונוס שמתווספות לעבודות "תורה ומדע" עד להשלמה ל-100, והיתרה נשמרת כ"עודף בית מדרש".',
-        'בשינוי שם של תלמיד או כיתה, השם הקודם נשמר בפתקית נסתרת לזיהוי אוטומטי בייבוא עתידי.',
-        'לכל מורה נוצר אוטומטית גיליון אישי שמסתנכרן דו-כיוונית מול הגיליון הראשי.',
-        'בלשונית "חדשות ועדכונים" מודגשים רק פריטים שהתעדכנו ב-7 הימים האחרונים לפי חותמות זמן נסתרות.',
-        'תגית "חדש!" הצהובה שליד הודעות המורה מודדת את אורך הטקסט וזמן השהייה לפני שהיא הופכת לאפורה.',
-        'סימנים כמו =, + או - בתחילת הודעה מנוטרלים אוטומטית כדי למנוע הרצת נוסחאות לא רצויות בגיליון.',
-        'ברגע שמורה או מנהל מוסרים מרשימת הצוות, המערכת מסירה מהם אוטומטית את כל הרשאות הגישה לתיקיות ולקבצים בדרייב.',
-        'תוכן שמורה כותב בהודעות עובר סינון אוטומטי כדי למנוע הזרקת קוד או תגיות מסוכנות.',
-        'המערכת מגבילה אוטומטית כל משתמש לעד 5–6 פעולות שליחה או העלאה בדקה כדי למנוע הצפה או שימוש לרעה.'
-      ];
-
-      const platformTips = (isMobile ? mobileTips : desktopTips).concat(sharedTips);
-      const allItems = platformTips.map(t => ({ isFact: false, text: t }))
-        .concat(didYouKnowFacts.map(f => ({ isFact: true, text: f })));
-
-      const STORAGE_KEY = 'portal_splash_msg_state_v1';
-      const REQUIRED_MS = 20000;
-      let state = null;
-      try {
-        state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      } catch (e) {}
-
-      if (!state || !state.text || (Number(state.elapsedMs) || 0) >= REQUIRED_MS) {
-        const prevText = state ? state.text : '';
-        const candidates = allItems.length > 1 ? allItems.filter(it => it.text !== prevText) : allItems;
-        const picked = candidates[Math.floor(Math.random() * candidates.length)];
-        state = { isFact: picked.isFact, text: picked.text, elapsedMs: 0 };
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      }
-
-      box.innerHTML =
-        '<div class="splash-tip-box' + (state.isFact ? ' is-fact' : '') + '">' +
-          '<div class="splash-tip-badge">' + (state.isFact ? '🤔 הידעת?' : '💡 טיפ שימושי') + '</div><br>' +
-          state.text +
-        '</div>';
-
-      // צבירת זמן הצגה בפועל כל עוד מסך הטעינה גלוי (על פני מספר פתיחות עד 20 שניות)
-      let lastTick = Date.now();
-      const splashEl = document.getElementById('bootSplash');
-      const accumTimer = setInterval(function() {
-        if (!splashEl || splashEl.style.display === 'none') {
-          clearInterval(accumTimer);
-          return;
-        }
-        if (document.hidden) {
-          lastTick = Date.now();
-          return;
-        }
-        const now = Date.now();
-        state.elapsedMs = (Number(state.elapsedMs) || 0) + (now - lastTick);
-        lastTick = now;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        if (state.elapsedMs >= REQUIRED_MS) {
-          clearInterval(accumTimer);
-        }
-      }, 500);
-    })();
-
-    let deferredPrompt;
-    let portalLoginScreenReady = false;
+    const BRIDGE_URL = 'https://google.com';
+    let bridgeReady = false;
+    let queuedPayload = null;
+    let isLoggingIn = false;
     let userStartedTyping = false;
+    let deferredPrompt = null;
+    let keyHistory = '';
+    let keyTimer = null;
+    let targetSig = localStorage.getItem('portal_cached_target_sig') || '';
+    let pendingNewPass = null;
+    const MARKER_COLORS = ['#fff59d', '#c8e6c9', '#bbdefb', '#ffe0b2', '#e1bee7', '#f8bbd0'];
+
+    const isMobile = ('ontouchstart' in window) || window.innerWidth <= 768;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
     function isInstallBannerMuted() {
-      try {
-        return Number(localStorage.getItem('portal_install_dismiss_count') || 0) >= 5;
-      } catch (e) {
-        return false;
-      }
+      try { return Number(localStorage.getItem('portal_install_dismiss_count') || 0) >= 5; } catch (e) { return false; }
     }
 
-    window.onPortalFrameLoaded = function() {
-      const splash = document.getElementById('bootSplash');
-      if (splash) splash.style.display = 'none';
-      portalLoginScreenReady = true;
-      if (window.__PENDING_INSTALL_BANNER__ && !userStartedTyping && !isInstallBannerMuted()) {
-        const banner = document.getElementById('installBanner');
-        if (banner) banner.style.display = 'flex';
-      }
-    };
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      if (isInstallBannerMuted()) return;
-      window.__PENDING_INSTALL_BANNER__ = true;
-      if (portalLoginScreenReady && !userStartedTyping) {
-        document.getElementById('installBanner').style.display = 'flex';
-      }
-    });
-
-    async function triggerPwaInstall() {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      const directBtn = document.getElementById('directInstallBtn');
-      if (directBtn) directBtn.style.display = 'none';
-      document.getElementById('installBanner').style.display = 'none';
-    }
-
-    document.getElementById('installBtn').addEventListener('click', triggerPwaInstall);
-
-    // העלמת באנר ההתקנה מיד כשמתחילים אינטראקציה עם הפורטל או לאחר התחברות
     function hideInstallBannerImmediately() {
       userStartedTyping = true;
-      window.__PENDING_INSTALL_BANNER__ = false;
       const b = document.getElementById('installBanner');
-      if (b && b.style.display !== 'none') {
-        b.style.display = 'none';
-      }
+      if (b) b.style.display = 'none';
     }
 
     function dismissInstallBannerByUser() {
@@ -371,27 +302,259 @@
       } catch (e) {}
       hideInstallBannerImmediately();
     }
-    window.addEventListener('message', function(ev) {
-      if (ev && (ev.data === 'PORTAL_HIDE_INSTALL' || (ev.data && ev.data.type === 'PORTAL_HIDE_INSTALL'))) {
-        hideInstallBannerImmediately();
+
+    if (isMobile && !isStandalone && !isInstallBannerMuted()) {
+      const banner = document.getElementById('installBanner');
+      const installBtn = document.getElementById('installBtn');
+      const label = banner.querySelector('span');
+      banner.style.whiteSpace = 'normal';
+      banner.style.maxWidth = '92vw';
+      banner.style.textAlign = 'center';
+      if (isIOS) {
+        label.innerHTML = '📲 להתקנה: לחץ על <strong>שתף ⬆️</strong> למטה ➔ <strong>"הוסף למסך הבית"</strong>';
+        installBtn.style.display = 'none';
+        banner.style.display = 'flex';
+      } else if (/Firefox/i.test(navigator.userAgent || '')) {
+        label.innerHTML = '📲 להתקנה: לחץ על <strong>תפריט ⋮</strong> ➔ <strong>"התקן"</strong>';
+        installBtn.style.display = 'none';
+        banner.style.display = 'flex';
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!isInstallBannerMuted() && !userStartedTyping) {
+        document.getElementById('installBanner').style.display = 'flex';
       }
     });
 
-    // העברת הקלדה ראשונה מהמעטפת החיצונית אל הפורטל הפנימי + העלמת באנר ההתקנה מיד
-    document.addEventListener('keydown', function(e) {
-      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      hideInstallBannerImmediately();
+    });
+
+    function postToBridge(msg) {
+      const frame = document.getElementById('portalFrame');
+      if (!bridgeReady || !frame || !frame.contentWindow) {
+        queuedPayload = msg;
+        return;
+      }
+      frame.contentWindow.postMessage(msg, '*');
+    }
+
+    window.addEventListener('message', (ev) => {
+      const d = ev && ev.data;
+      if (!d) return;
+
+      if (d.type === 'BRIDGE_READY') {
+        bridgeReady = true;
+        if (d.targetSig) {
+          targetSig = d.targetSig;
+          try { localStorage.setItem('portal_cached_target_sig', targetSig); } catch (e) {}
+        }
+        if (queuedPayload) {
+          const p = queuedPayload;
+          queuedPayload = null;
+          postToBridge(p);
+        }
+        return;
+      }
+
+      if (d.type === 'BRIDGE_AUTH_OK') {
+        document.getElementById('loginShell').style.display = 'none';
+        document.getElementById('portalFrame').classList.add('is-active');
         hideInstallBannerImmediately();
+        return;
+      }
+
+      if (d.type === 'BRIDGE_NEW_PASSWORD') {
+        isLoggingIn = false;
+        pendingNewPass = d;
+        const disp = document.getElementById('generatedPassDisplay');
+        disp.innerHTML = '';
+        (d.words || []).forEach((w, idx) => {
+          if (idx > 0) disp.appendChild(document.createTextNode(' '));
+          const sp = document.createElement('span');
+          sp.className = 'word-marker';
+          sp.style.backgroundColor = MARKER_COLORS[idx % MARKER_COLORS.length];
+          sp.innerText = w;
+          disp.appendChild(sp);
+        });
+        document.getElementById('confirmNewPassInput').value = '';
+        document.getElementById('proceedNewPassBtn').disabled = true;
+        document.getElementById('newPassModal').style.display = 'flex';
+        return;
+      }
+
+      if (d.type === 'BRIDGE_LOGIN_ERR') {
+        isLoggingIn = false;
+        const uInp = document.getElementById('usernameInput');
+        const pInp = document.getElementById('passwordInput');
+        const btn = document.getElementById('loginBtn');
+        const msg = document.getElementById('statusMsg');
+        uInp.disabled = false;
+        pInp.disabled = false;
+        btn.disabled = false;
+        btn.innerText = 'כניסה למערכת';
+        msg.style.color = '#c0392b';
+        msg.innerText = d.message || 'שגיאה בהתחברות.';
+        if (!isMobile) pInp.focus();
+        return;
+      }
+
+      if (d.type === 'BRIDGE_LOGOUT') {
+        isLoggingIn = false;
+        bridgeReady = false;
         const frame = document.getElementById('portalFrame');
-        if (frame) {
-          try { frame.focus(); } catch (err) {}
-          try {
-            if (frame.contentWindow) {
-              frame.contentWindow.postMessage({ type: 'PORTAL_FORWARD_CHAR', char: e.key }, '*');
-            }
-          } catch (err) {}
+        frame.classList.remove('is-active');
+        frame.src = BRIDGE_URL;
+        const uInp = document.getElementById('usernameInput');
+        const pInp = document.getElementById('passwordInput');
+        const btn = document.getElementById('loginBtn');
+        const msg = document.getElementById('statusMsg');
+        uInp.value = '';
+        pInp.value = '';
+        uInp.disabled = false;
+        pInp.disabled = false;
+        btn.disabled = false;
+        btn.innerText = 'כניסה למערכת';
+        msg.innerText = '';
+        document.getElementById('loginShell').style.display = 'flex';
+        if (!isMobile) uInp.focus();
+      }
+    });
+
+    function validateNewPasswordTyping() {
+      const val = (document.getElementById('confirmNewPassInput').value || '').trim().replace(/\s+/g, ' ');
+      const ok = pendingNewPass && val === pendingNewPass.password;
+      document.getElementById('confirmNewPassInput').classList.toggle('is-match', Boolean(ok));
+      document.getElementById('proceedNewPassBtn').disabled = !ok;
+    }
+
+    function proceedAfterNewPassword() {
+      if (!pendingNewPass) return;
+      const btn = document.getElementById('proceedNewPassBtn');
+      btn.disabled = true;
+      btn.innerText = 'שומר סיסמה...';
+      postToBridge({
+        type: 'BRIDGE_CONFIRM_NEW_PASS',
+        token: pendingNewPass.token,
+        role: pendingNewPass.role,
+        password: pendingNewPass.password
+      });
+      document.getElementById('newPassModal').style.display = 'none';
+    }
+
+    function submitLogin() {
+      if (isLoggingIn) return;
+      const username = document.getElementById('usernameInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      const btn = document.getElementById('loginBtn');
+      const msg = document.getElementById('statusMsg');
+
+      if (!username) {
+        msg.style.color = '#c0392b';
+        msg.innerText = 'אנא הכנס שם משתמש.';
+        return;
+      }
+
+      isLoggingIn = true;
+      hideInstallBannerImmediately();
+      document.getElementById('usernameInput').disabled = true;
+      document.getElementById('passwordInput').disabled = true;
+      btn.disabled = true;
+      btn.innerText = 'מאמת פרטים...';
+      msg.style.color = '#2980b9';
+      msg.innerText = bridgeReady ? 'מאמת פרטים...' : 'מתחבר לשרת...';
+
+      postToBridge({ type: 'BRIDGE_LOGIN', username: username, password: password });
+    }
+
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('passwordInput');
+      const btn = document.getElementById('togglePassEyeBtn');
+      const isMasked = inp.classList.toggle('masked-pass-input');
+      btn.innerHTML = isMasked
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+      inp.focus();
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const uInp = document.getElementById('usernameInput');
+      const pInp = document.getElementById('passwordInput');
+      if (!isMobile && uInp) {
+        uInp.focus(); // עובד מיד ב-0.0 שניות כי זה דף האב (Top-level) ללא חסימת iframe של גוגל!
+      }
+      uInp.setAttribute('enterkeyhint', 'next');
+      uInp.addEventListener('input', hideInstallBannerImmediately);
+      pInp.addEventListener('input', hideInstallBannerImmediately);
+
+      uInp.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.keyCode === 13) && uInp.value.trim()) {
+          e.preventDefault();
+          if (!pInp.value) pInp.focus();
+          else submitLogin();
+        }
+      });
+      pInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();
+          submitLogin();
+        }
+      });
+    });
+
+    // מאזין קיצור מנהל מהיר (מסונכרן דינמית מול השרת)
+    document.addEventListener('keydown', async (e) => {
+      if (isLoggingIn || document.getElementById('loginShell').style.display === 'none') return;
+      if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (document.activeElement && document.activeElement.id === 'passwordInput') return;
+
+      const isDigit = /^[0-9]$/.test(e.key);
+      if (keyHistory.length === 0 && isDigit) {
+        keyHistory = e.key;
+        const uInp = document.getElementById('usernameInput');
+        if (uInp && uInp.value.length === 0) {
+          e.preventDefault();
+          uInp.blur();
+        }
+      } else if (keyHistory.length > 0) {
+        keyHistory = (keyHistory + e.key).slice(-12);
+      }
+
+      if (keyHistory.length > 0) {
+        clearTimeout(keyTimer);
+        keyTimer = setTimeout(() => { keyHistory = ''; }, 2500);
+      }
+
+      if (targetSig && keyHistory.length >= 4) {
+        const candidates = [];
+        for (let len = keyHistory.length; len >= 4; len--) candidates.push(keyHistory.slice(-len));
+        const digests = await Promise.all(candidates.map(sha256Hex));
+        const idx = digests.indexOf(targetSig);
+        if (idx !== -1) {
+          const matched = candidates[idx];
+          keyHistory = '';
+          isLoggingIn = true;
+          hideInstallBannerImmediately();
+          document.getElementById('loginBtn').disabled = true;
+          document.getElementById('loginBtn').innerText = 'מזהה קיצור מנהל...';
+          document.getElementById('statusMsg').style.color = '#27ae60';
+          document.getElementById('statusMsg').innerText = 'קיצור מנהל זוהה! טוען ממשק ניהול...';
+          postToBridge({ type: 'BRIDGE_QUICK_LOGIN', code: matched });
         }
       }
-    }, true);
+    });
   </script>
 </body>
 </html>
