@@ -371,6 +371,34 @@
       return 100;
     }
 
+    function openLocalGameFrameNow() {
+      if (!cachedGameHtml) {
+        try { cachedGameHtml = localStorage.getItem('portal_cached_game_html_v1') || ''; } catch (e) {}
+      }
+      if (!cachedGameHtml) {
+        console.warn('[GAME-DEBUG] אין cachedGameHtml עדיין ב-localStorage (ממתין ל-BRIDGE_GAME_HTML מהשרת).');
+        return false;
+      }
+      document.getElementById('loginShell').style.display = 'none';
+      const loader = document.getElementById('loginGameLoader');
+      const gFrame = document.getElementById('loginGameFrame');
+      loader.style.display = 'block';
+      if (!gFrame.srcdoc) {
+        gFrame.srcdoc = cachedGameHtml;
+        gFrame.onload = function() {
+          console.log('[GAME-DEBUG] iframe של המשחק נטען והוצג בהצלחה.');
+          try {
+            gFrame.focus();
+            if (gFrame.contentWindow) {
+              gFrame.contentWindow.focus();
+              gFrame.contentWindow.addEventListener('keydown', handleLocalGameLockKey, true);
+            }
+          } catch (e) {}
+        };
+      }
+      return true;
+    }
+
     function startLocalGameImmediately(cleanUser) {
       activeLocalGameKey = '';
       activeLocalGameApi = null;
@@ -383,41 +411,30 @@
         try { cachedGameHtml = localStorage.getItem('portal_cached_game_html_v1') || ''; } catch (e) {}
       }
       const entry = findSavedGameEntryLocal(cleanUser);
-      if (!entry || !cachedGameHtml) return false;
+      console.log('[GAME-DEBUG] ניסיון הפעלת משחק:', {
+        user: cleanUser,
+        hasCachedHtml: Boolean(cachedGameHtml),
+        cachedHtmlLen: cachedGameHtml ? cachedGameHtml.length : 0,
+        hasSavedEntry: Boolean(entry),
+        savedKey: entry ? entry.key : 'none'
+      });
 
-      preGameSnapshotJson = entry.rawJson;
-      const sk = entry.key.replace('student_game_', '');
-      const prevVisit = Number(localStorage.getItem('student_last_visit_' + sk)) || 0;
-      const wonRoll = prevVisit === 0
-        ? true
-        : ((Math.random() * 100) < getSpawnChanceLocal(Math.max(0, Date.now() - prevVisit)));
+      if (entry) {
+        preGameSnapshotJson = entry.rawJson;
+        activeLocalGameKey = entry.key;
+      }
 
-      if (!wonRoll) return false;
-
-      activeLocalGameKey = entry.key;
-      document.getElementById('loginShell').style.display = 'none';
-      const loader = document.getElementById('loginGameLoader');
-      const gFrame = document.getElementById('loginGameFrame');
+      // לצורך הבדיקה: 100% הופעה אם קיים HTML של המשחק
       const tEl = document.getElementById('loginGameTitle');
       if (tEl) {
         tEl.style.color = '#2980b9';
         tEl.innerText = 'מאמת סיסמה וטוען את האזור האישי...';
       }
-      loader.style.display = 'block';
-      gFrame.srcdoc = cachedGameHtml;
-      gFrame.onload = function() {
-        try {
-          gFrame.focus();
-          if (gFrame.contentWindow) {
-            gFrame.contentWindow.focus();
-            gFrame.contentWindow.addEventListener('keydown', handleLocalGameLockKey, true);
-          }
-        } catch (e) {}
-      };
-      return true;
+      return openLocalGameFrameNow();
     }
 
     function stopLocalGameOverlay(restoreLogin) {
+      console.log('[GAME-DEBUG] סוגר את שכבת המשחק. restoreLogin=', restoreLogin);
       const loader = document.getElementById('loginGameLoader');
       const gFrame = document.getElementById('loginGameFrame');
       if (loader) loader.style.display = 'none';
@@ -434,7 +451,9 @@
     let localLockTimer = null;
     async function handleLocalGameLockKey(e) {
       const loader = document.getElementById('loginGameLoader');
-      if (!loader || loader.style.display !== 'block') return;
+      const isLoaderOpen = loader && loader.style.display === 'block';
+      // עובד גם אם המשחק עדיין לא עלה בזמן ההמתנה להתחברות (isLoggingIn)
+      if (!isLoaderOpen && !isLoggingIn) return;
       if (!e || e.__handledLock) return;
       e.__handledLock = true;
       if (!e.key || e.key.length !== 1) return;
@@ -447,7 +466,11 @@
         if (digest === gameLockHash) {
           localLockSeq = '';
           isLocalGameLocked = !isLocalGameLocked;
-          if (isLocalGameLocked) usedSecretLockLocal = true;
+          console.log('[GAME-DEBUG] קוד סודי זוהה! isLocalGameLocked =', isLocalGameLocked);
+          if (isLocalGameLocked) {
+            usedSecretLockLocal = true;
+            if (!isLoaderOpen) openLocalGameFrameNow();
+          }
           const tEl = document.getElementById('loginGameTitle');
           if (tEl) {
             tEl.style.color = isLocalGameLocked ? '#27ae60' : '#2980b9';
@@ -563,10 +586,29 @@
       const d = ev && ev.data;
       if (!d) return;
 
-      if (d.type === 'BRIDGE_GAME_HTML') {
+      if (d.type === 'BRIDGE_SYNC_GAMES' || d.type === 'BRIDGE_GAME_HTML') {
+        console.log('[GAME-DEBUG] התקבל עדכון מהגשר:', d.type, {
+          hasGameHtml: Boolean(d.gameHtml),
+          gameHtmlLen: d.gameHtml ? d.gameHtml.length : 0,
+          gamesKeys: d.gamesDump ? Object.keys(d.gamesDump) : []
+        });
         if (d.gameHtml) {
           cachedGameHtml = d.gameHtml;
           try { localStorage.setItem('portal_cached_game_html_v1', d.gameHtml); } catch (e) {}
+          if (isLoggingIn) {
+            const loader = document.getElementById('loginGameLoader');
+            if (loader && loader.style.display !== 'block') {
+              openLocalGameFrameNow();
+            }
+          }
+        }
+        if (d.gamesDump && typeof d.gamesDump === 'object') {
+          try {
+            Object.keys(d.gamesDump).forEach(function(k) {
+              if (d.gamesDump[k]) localStorage.setItem(k, d.gamesDump[k]);
+              else localStorage.removeItem(k);
+            });
+          } catch (e) {}
         }
         return;
       }
