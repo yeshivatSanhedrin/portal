@@ -186,6 +186,7 @@
           if (id.type === 'GAS_SHOW_LIVE') {
             cachedFrame.style.display = 'none';
             liveFrame.classList.add('is-front');
+            liveFrame.focus();
             hideInstallBannerImmediately();
           } else if (id.type === 'GAS_LOGOUT_RESET') {
             liveFrame.classList.remove('is-front');
