@@ -147,13 +147,28 @@
       }, 3000);
     });
 
+    function buildHydratedCachedHtml(rawHtml) {
+      if (!rawHtml) return '';
+      const savedGame = localStorage.getItem(GAME_CACHE_KEY) || '';
+      const gamesBackup = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('student_game_') || k.startsWith('student_last_visit_'))) {
+            gamesBackup[k] = localStorage.getItem(k);
+          }
+        }
+      } catch (e) {}
+      const injectScript = '<script>' +
+        (savedGame ? 'window.__SHELL_SAVED_GAME_HTML__ = ' + JSON.stringify(savedGame) + ';' : '') +
+        'try { var _gb = ' + JSON.stringify(gamesBackup) + '; Object.keys(_gb).forEach(function(k){ if(!localStorage.getItem(k)) localStorage.setItem(k, _gb[k]); }); } catch(e) {}' +
+        '<\/script>';
+      return rawHtml.replace('</head>', injectScript + '</head>');
+    }
+
     const savedHtml = localStorage.getItem(CACHE_KEY);
-    const savedGameHtml = localStorage.getItem(GAME_CACHE_KEY) || '';
     if (savedHtml) {
-      const injectedHtml = savedGameHtml
-        ? savedHtml.replace('</head>', '<script>window.__SHELL_SAVED_GAME_HTML__ = ' + JSON.stringify(savedGameHtml) + ';<\/script></head>')
-        : savedHtml;
-      cachedFrame.srcdoc = injectedHtml;
+      cachedFrame.srcdoc = buildHydratedCachedHtml(savedHtml);
       cachedFrame.style.display = 'block';
       liveFrame.src = APP_URL + '?mode=bridge';
     } else {
@@ -180,11 +195,8 @@
 
       if (typeof d !== 'object') return;
 
-      if (d.type === 'GAS_GAME_HTML_READY' && d.gameHtml) {
+      if ((d.type === 'GAS_GAME_HTML_READY' || d.type === 'BRIDGE_GAME_HTML') && d.gameHtml) {
         try { localStorage.setItem(GAME_CACHE_KEY, d.gameHtml); } catch (e) {}
-        if (cachedFrame && cachedFrame.contentWindow) {
-          cachedFrame.contentWindow.postMessage({ type: 'SHELL_INJECT_GAME_HTML', gameHtml: d.gameHtml }, '*');
-        }
         return;
       }
 
@@ -235,11 +247,8 @@
             liveFrame.classList.remove('is-front');
             livePort = null;
             const freshCached = localStorage.getItem(CACHE_KEY);
-            const freshGame = localStorage.getItem(GAME_CACHE_KEY) || '';
             if (freshCached) {
-              cachedFrame.srcdoc = freshGame
-                ? freshCached.replace('</head>', '<script>window.__SHELL_SAVED_GAME_HTML__ = ' + JSON.stringify(freshGame) + ';<\/script></head>')
-                : freshCached;
+              cachedFrame.srcdoc = buildHydratedCachedHtml(freshCached);
               cachedFrame.style.display = 'block';
               liveFrame.src = APP_URL + '?mode=bridge';
             } else {
