@@ -305,10 +305,17 @@
       hideInstallBannerImmediately();
     }
 
+    let pendingAutoInstallClick = false;
+
+    const btnSpinStyle = document.createElement('style');
+    btnSpinStyle.textContent = '@keyframes miniInstallSpin { to { transform: rotate(360deg); } } .mini-install-spinner { display:inline-block; width:13px; height:13px; border:2px solid rgba(255,255,255,0.4); border-top-color:#fff; border-radius:50%; animation:miniInstallSpin 0.8s linear infinite; vertical-align:middle; }';
+    document.head.appendChild(btnSpinStyle);
+
     if (!isStandalone && !isInstallBannerMuted()) {
       const banner = document.getElementById('installBanner');
       const installBtn = document.getElementById('installBtn');
       const label = banner.querySelector('span');
+      const ua = navigator.userAgent || '';
       banner.style.whiteSpace = 'normal';
       banner.style.maxWidth = '92vw';
       banner.style.textAlign = 'center';
@@ -316,7 +323,7 @@
       if (isIOS) {
         label.innerHTML = '📲 להתקנה: לחץ על <strong>שתף ⬆️</strong> למטה ➔ <strong>"הוסף למסך הבית"</strong>';
         installBtn.style.display = 'none';
-      } else if (/Firefox/i.test(navigator.userAgent || '')) {
+      } else if (/Firefox/i.test(ua)) {
         label.innerHTML = '📲 להתקנה: לחץ על <strong>תפריט ⋮</strong> ➔ <strong>"התקן"</strong>';
         installBtn.style.display = 'none';
       }
@@ -326,11 +333,13 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      if (!isStandalone && !isInstallBannerMuted() && !userStartedTyping) {
-        const banner = document.getElementById('installBanner');
-        const installBtn = document.getElementById('installBtn');
-        banner.style.display = 'flex';
-        if (installBtn) installBtn.style.display = 'inline-block';
+      if (pendingAutoInstallClick) {
+        pendingAutoInstallClick = false;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+          deferredPrompt = null;
+          hideInstallBannerImmediately();
+        });
       }
     });
 
@@ -342,13 +351,25 @@
         hideInstallBannerImmediately();
         return;
       }
-      const banner = document.getElementById('installBanner');
+      if (pendingAutoInstallClick) return;
+      pendingAutoInstallClick = true;
+
       const installBtn = document.getElementById('installBtn');
-      const label = banner.querySelector('span');
-      if (installBtn) installBtn.style.display = 'none';
-      label.innerHTML = isMobile
-        ? '📲 להתקנה: לחץ על תפריט הדפדפן <strong>⋮</strong> למעלה ➔ <strong>"התקן אפליקציה"</strong>'
-        : '📲 להתקנה: לחץ על אייקון ההתקנה בשורת הכתובת למעלה (או בתפריט <strong>⋮</strong> ➔ <strong>"התקן"</strong>)';
+      if (installBtn) {
+        installBtn.disabled = true;
+        installBtn.innerHTML = '<span class="mini-install-spinner"></span>';
+      }
+
+      setTimeout(() => {
+        if (!pendingAutoInstallClick) return;
+        pendingAutoInstallClick = false;
+        const banner = document.getElementById('installBanner');
+        const label = banner.querySelector('span');
+        if (installBtn) installBtn.style.display = 'none';
+        label.innerHTML = isMobile
+          ? '📲 להתקנה: פתח תפריט <strong>⋮</strong> למעלה ➔ <strong>"התקן אפליקציה"</strong> (אם מופיע "פתח באפליקציה", היא כבר מותקנת)'
+          : '📲 להתקנה: לחץ על אייקון ההתקנה בשורת הכתובת למעלה (או בתפריט <strong>⋮</strong> ➔ <strong>"התקן"</strong>)';
+      }, 3000);
     });
 
     function postToBridge(msg) {
