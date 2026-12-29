@@ -200,11 +200,24 @@
       liveFrame.src = APP_URL;
     }
 
+    let liveBootRetryTimer = null;
+
     function forwardToLive(msg) {
+      if (msg && (msg.type === 'CACHED_SUBMIT_LOGIN' || msg.type === 'BRIDGE_LOGIN')) {
+        liveFrame.inert = false;
+      }
       if (livePort) {
         livePort.postMessage(msg);
       } else {
         queuedAction = msg;
+        if (!liveBootRetryTimer) {
+          liveBootRetryTimer = setTimeout(function() {
+            liveBootRetryTimer = null;
+            if (!livePort && queuedAction) {
+              liveFrame.src = APP_URL + '?mode=bridge&r=' + Date.now();
+            }
+          }, 8000);
+        }
       }
     }
 
