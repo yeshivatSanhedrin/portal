@@ -60,7 +60,20 @@
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
-    const APP_URL = ['https://script.', 'google.com', '/a/*/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec'].join('');
+    const RAW_APP_URL = ['https://script.', 'google.com', '/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec'].join('');
+    const WILDCARD_APP_URL = ['https://script.', 'google.com', '/a/*/macros/s/', 'AKfycbxpLjvLu5I3MfrN7sAZk0U9uK73L9iNrM12Xv_AIo-d-C-JUap4E7gRolL4eOSrTADy/exec'].join('');
+    const DIRECT_FLAG_KEY = 'portal_use_direct_url_v1';
+
+    let useDirectUrl = localStorage.getItem(DIRECT_FLAG_KEY) === '1';
+
+    function getAppUrl(isBridge) {
+      const base = useDirectUrl ? RAW_APP_URL : WILDCARD_APP_URL;
+      const params = [];
+      if (isBridge) params.push('mode=bridge');
+      if (useDirectUrl) params.push('direct=1');
+      return params.length ? (base + '?' + params.join('&')) : base;
+    }
+
     const CACHE_KEY = 'portal_gas_login_snapshot_v3';
     const GAME_CACHE_KEY = 'portal_gas_game_snapshot_v1';
     const cachedFrame = document.getElementById('cachedLoginFrame');
@@ -71,6 +84,38 @@
     let deferredPrompt = null;
     let userStartedTyping = false;
     let pendingAutoInstallClick = false;
+    let activeLoadIsBridge = false;
+    let wildcardFallbackTimer = null;
+
+    function switchToDirectFallback() {
+      if (useDirectUrl || livePort) return;
+      useDirectUrl = true;
+      try { localStorage.setItem(DIRECT_FLAG_KEY, '1'); } catch (e) {}
+      loadLiveFrame(activeLoadIsBridge);
+    }
+
+    function loadLiveFrame(isBridge) {
+      activeLoadIsBridge = !!isBridge;
+      if (wildcardFallbackTimer) {
+        clearTimeout(wildcardFallbackTimer);
+        wildcardFallbackTimer = null;
+      }
+      liveFrame.src = getAppUrl(activeLoadIsBridge);
+
+      if (!useDirectUrl) {
+        wildcardFallbackTimer = setTimeout(function() {
+          if (!livePort) switchToDirectFallback();
+        }, 3500);
+      }
+    }
+
+    liveFrame.addEventListener('load', function() {
+      setTimeout(function() {
+        if (!livePort && !useDirectUrl) {
+          switchToDirectFallback();
+        }
+      }, 150);
+    });
 
     const isMobile = ('ontouchstart' in window) || window.innerWidth <= 768;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
@@ -194,10 +239,10 @@
     if (savedHtml) {
       cachedFrame.srcdoc = buildHydratedCachedHtml(savedHtml);
       cachedFrame.style.display = 'block';
-      liveFrame.src = APP_URL + '?mode=bridge';
+      loadLiveFrame(true);
     } else {
       liveFrame.classList.add('is-front');
-      liveFrame.src = APP_URL;
+      loadLiveFrame(false);
     }
 
     let liveBootRetryTimer = null;
@@ -214,9 +259,13 @@
           liveBootRetryTimer = setTimeout(function() {
             liveBootRetryTimer = null;
             if (!livePort && queuedAction) {
-              liveFrame.src = APP_URL + '?mode=bridge&r=' + Date.now();
+              if (!useDirectUrl) {
+                switchToDirectFallback();
+              } else {
+                liveFrame.src = getAppUrl(true) + '&r=' + Date.now();
+              }
             }
-          }, 8000);
+          }, 4000);
         }
       }
     }
@@ -303,10 +352,10 @@
               cachedFrame.srcdoc = buildHydratedCachedHtml(freshCached);
               cachedFrame.style.display = 'block';
               focusCachedLoginInput();
-              liveFrame.src = APP_URL + '?mode=bridge';
+              loadLiveFrame(true);
             } else {
               liveFrame.inert = false;
-              liveFrame.src = APP_URL;
+              loadLiveFrame(false);
               liveFrame.classList.add('is-front');
             }
           }
